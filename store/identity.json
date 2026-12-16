@@ -1,0 +1,11 @@
+{
+  "_help": "Copy these from Partner Center > your app > Product identity, then run: python store/build.py",
+  "identity_name": "SawonPaul.ConvertlyDesk",
+  "publisher_id": "CN=E3ABC671-FD2F-425D-93FF-048625D8A7D4",
+  "publisher_name": "Sawon Paul",
+  "app_name": "Convertly Desk",
+  "support_contact": "paulsawon944@gmail.com",
+  "privacy_url": "https://github.com/Sawon-Paul/ConvertlyDesk/blob/main/PRIVACY.md",
+  "source_url": "https://github.com/Sawon-Paul/ConvertlyDesk",
+  "version": "1.1.0"
+}

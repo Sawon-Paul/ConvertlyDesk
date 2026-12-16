@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+*.msix
+tests/_samples/
