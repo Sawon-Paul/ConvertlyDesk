@@ -6,7 +6,7 @@ No account or setup is needed. To test: start the app, press "Add files…", cho
 
 Microsoft Office is optional. The app works without it. When Word, PowerPoint or Excel is installed, it is automated locally to convert Office documents. Without Office, .doc, .ppt and .odp files are refused with a message that explains why.
 
-The app uses Microsoft Edge (headless, offline) to print web pages to PDF, and includes the open source programs FFmpeg (ffmpeg.exe, ffprobe.exe) and Pandoc (pandoc.exe). It installs no drivers or services, downloads no code and does not start with Windows. UniversalConverter.exe is the signed Python runtime, which runs the Python code in the package.
+The app uses Microsoft Edge (headless, offline) to print web pages to PDF, and includes the open source programs FFmpeg (ffmpeg.exe) and Pandoc (pandoc.exe). It installs no drivers or services, downloads no code and does not start with Windows. UniversalConverter.exe is the signed Python runtime, which runs the Python code in the package.
 
 ## Submission options > Restricted capabilities > runFullTrust: why is it needed?
 
