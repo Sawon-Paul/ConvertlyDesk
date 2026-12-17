@@ -110,6 +110,7 @@ python tests/test_matrix.py SAMPLES OUT     # converts every sample to every tar
 python tests/test_gui.py SAMPLES OUT        # drives the real window, incl. cancel
 python tests/test_edge.py SAMPLES OUT       # password PDFs, corrupt files, Japanese paths, merge...
 python tests/test_handover.py            # files opened while a window is opening or closing
+python tests/test_cvlite.py              # the small OpenCV stand-in against the real one
 python tests/test_stress.py WORK --part odd # odd and broken files (encodings, sizes, modes, ...)
 python tests/test_stress.py WORK --part many|large [--mov PHONE.MOV] [--movie FILM.mkv]
 python tests/test_real.py LIST.txt OUT      # your own files: checks orientation, duration, words

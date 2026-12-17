@@ -1,7 +1,11 @@
 # Publishing to the Microsoft Store
 
 Everything here builds from one command: `python store/build.py`. It writes the package to
-`%LOCALAPPDATA%\UniversalConverterBuild` (outside OneDrive, because it is about 1 GB unpacked).
+`%LOCALAPPDATA%\UniversalConverterBuild` (outside OneDrive, because it is about 600 MB unpacked).
+
+For the small package (about 170 MB), first unpack the FFmpeg "essentials" zip from
+https://www.gyan.dev/ffmpeg/builds/ into `%LOCALAPPDATA%\UniversalConverterTools`. Without it the build
+uses the FFmpeg installed on the PC, which works too but is bigger.
 
 ## Steps
 

@@ -146,6 +146,29 @@ with fitz.open(convert_file(work / "scroll.html", "pdf", out / "scroll", Ctx("be
 txt = convert_file(work / "menu.html", "txt", out / "menu", Ctx("best"))[0].read_text(encoding="utf-8-sig")
 check("web page menu -> TXT", {"Home", "Messages", "Hello"} <= set(txt.split()), " ".join(txt.split()))
 
+# 11. a file that another program has locked: wait for it, then give up clearly
+import threading  # noqa: E402
+import win32con, win32file  # noqa: E402,E401
+locked_csv = work / "locked.csv"
+locked_csv.write_text("a,b\n1,2\n", encoding="utf-8")
+
+
+def lock():
+    return win32file.CreateFile(str(locked_csv), win32con.GENERIC_READ, 0, None, win32con.OPEN_EXISTING, 0, None)
+
+
+held = lock()
+threading.Timer(2, held.Close).start()
+res = convert_file(locked_csv, "json", out / "lock", Ctx("best"))
+check("file locked for 2 seconds", res[0].exists())
+held = lock()
+try:
+    convert_file(locked_csv, "json", out / "lock", Ctx("best"))
+    check("file that stays locked", False, "converted?")
+except ConversionError as e:
+    check("file that stays locked", "locked" in str(e), str(e))
+held.Close()
+
 ok = sum(r[0] for r in results)
 print(f"\n{ok}/{len(results)} edge cases passed")
 sys.exit(0 if ok == len(results) else 1)

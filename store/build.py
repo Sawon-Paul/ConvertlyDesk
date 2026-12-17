@@ -34,7 +34,7 @@ WANTED = ("Pillow pillow-heif pymupdf pdf2docx lxml pandas openpyxl xlrd odfpy c
 DROP = re.compile(r"""(?xi)
     (^|/)__pycache__/ | \.(pyi|pyx|pxd|h|lib|chm|exp|pdb|c|cpp)$ | ^\.\./ | \.exe$
   | ^pandas/tests/ | ^numpy/.*/tests/ | ^numpy/tests/ | ^numpy/f2py/ | ^numpy/_core/include/
-  | ^pymupdf/mupdf-devel/ | ^cv2/opencv_videoio_ffmpeg | ^fontTools/.*/testdata/
+  | ^pymupdf/mupdf-devel/ | ^fontTools/.*/testdata/
   | ^pythonwin/ | ^adodbapi/ | ^isapi/ | ^win32comext/(?!shell/|__init__) | ^win32/(Demos|test|scripts)/
   | ^win32com/(demos|test|HTML|makegw|servers)/ | ^win32/(pythonservice|dde|win32ui|mfc|perfmon)
   | ^docx/templates/default-docx-template/ | ^PyWin32\.chm
@@ -54,6 +54,8 @@ def closure(names) -> dict[str, md.Distribution]:
                     add(r.name)
     for n in names:
         add(n)
+    found.pop("opencv-python-headless", None)  # 90 MB for a few functions: uniconv/cvlite.py has them
+    found.pop("opencv-python", None)
     return dict(sorted(found.items()))
 
 
@@ -101,15 +103,24 @@ def stage_libraries(pkg: Path) -> dict[str, md.Distribution]:
 
 
 def stage_app(pkg: Path, ident: dict) -> None:
-    from uniconv.core import Tools
     for f in (ROOT / "uniconv").glob("*.py"):
         copy(f, pkg / "app" / "uniconv" / f.name)
     brand = {"name": ident["app_name"], "version": ident["version"], "publisher": ident["publisher_name"],
              "support": ident.get("support_contact", ""), "source": ident.get("source_url", "")}
     (pkg / "app" / "uniconv" / "brand.json").write_text(
         json.dumps(brand, ensure_ascii=False, indent=2), encoding="utf-8")
-    for name, path in (("ffmpeg", Tools.ffmpeg()), ("ffprobe", Tools.ffprobe()), ("pandoc", pandoc_exe())):
+    for name, path in (("ffmpeg", ffmpeg_exe()), ("pandoc", pandoc_exe())):
         copy(Path(path), pkg / "app" / "tools" / f"{name}.exe")
+
+
+def ffmpeg_exe() -> Path:
+    """The "essentials" build from https://www.gyan.dev/ffmpeg/builds/ if it is unpacked in
+    %LOCALAPPDATA%\\UniversalConverterTools: half the size of the full build, and
+    it has every format the app offers. Otherwise the FFmpeg installed on this PC."""
+    from uniconv.core import Tools
+    small = sorted((Path(os.environ["LOCALAPPDATA"]) / "UniversalConverterTools").glob(
+        "**/ffmpeg-*essentials*/bin/ffmpeg.exe"))
+    return small[-1] if small else Path(Tools.ffmpeg())
 
 
 def pandoc_exe() -> Path:
@@ -119,8 +130,7 @@ def pandoc_exe() -> Path:
 
 
 def stage_docs(pkg: Path, ident: dict, dists) -> None:
-    from uniconv.core import Tools
-    ff = Path(Tools.ffmpeg()).resolve().parents[1]
+    ff = ffmpeg_exe().resolve().parents[1]
     git_gpl2 = Path(r"C:\Program Files\Git\LICENSE.txt")
     rule = "=" * 78
     out = [f"{ident['app_name']} {ident['version']}",

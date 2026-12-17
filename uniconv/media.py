@@ -9,7 +9,7 @@ Highlights
 """
 from __future__ import annotations
 
-import json
+import re
 import threading
 from pathlib import Path
 
@@ -29,13 +29,55 @@ def has_ffmpeg() -> bool:
 
 
 # --------------------------------------------------------------------------
+_STREAM = re.compile(r"^\s*Stream #0:(\d+)(?:\[0x[0-9a-f]+\])?(?:\([^)]*\))?: "
+                     r"(Video|Audio|Subtitle|Data|Attachment): (\w+)(.*)$")
+_LAYOUTS = {"mono": 1, "stereo": 2, "downmix": 2, "binaural": 2, "quad": 4, "hexagonal": 6,
+            "octagonal": 8, "cube": 8, "hexadecagonal": 16}
+
+
+def _channels(text: str) -> int:
+    """Channel count in FFmpeg's description: "stereo", "5.1(side)", "4 channels"."""
+    for part in text.split(", "):
+        name = part.strip().split("(")[0].split(" (")[0].strip()
+        if name in _LAYOUTS:
+            return _LAYOUTS[name]
+        if m := re.fullmatch(r"(\d+) channels?", name):
+            return int(m[1])
+        if re.fullmatch(r"\d+\.\d(\.\d)?", name):  # 2.1, 5.1, 7.1.4
+            return sum(map(int, name.split(".")))
+    return 0
+
+
+def _bits(codec: str, text: str) -> int:
+    if m := re.search(r"\((\d+) bit\)", text):
+        return int(m[1])
+    if m := re.match(r"pcm_[a-z]+(\d+)", codec):
+        return int(m[1])
+    return 32 if codec in ("flac", "alac", "wavpack", "tta") and re.search(r", s32p?\b", text) else 0
+
+
 def probe(src: Path, ctx: Ctx) -> dict:
-    fp = Tools.ffprobe()
-    if not fp:
-        return {"streams": [], "format": {}}
-    out = run([fp, "-v", "error", "-print_format", "json", "-show_streams",
-               "-show_format", str(src)], ctx, timeout=60)
-    return json.loads(out or "{}")
+    """What is in the file, read from FFmpeg's own description of it. (ffprobe
+    would say the same, but it is a second 230 MB program.)"""
+    text = run([Tools.ffmpeg(), "-hide_banner", "-nostdin", "-i", str(src)], ctx, timeout=60, describe=True)
+    if "Input #0" not in text:
+        lines = [x for x in text.strip().splitlines() if not x.startswith("At least one output")]
+        raise RuntimeError(" ".join(lines[-3:])[-400:] or "FFmpeg cannot read this file")
+    info: dict = {"streams": [], "format": {}}
+    if m := re.search(r"^  Duration: (\d+):(\d+):(\d+\.\d+)", text, re.M):
+        info["format"]["duration"] = int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3])
+    for line in text.splitlines():
+        if not (m := _STREAM.match(line)):
+            continue
+        kind, codec, rest = m[2].lower(), m[3], m[4]
+        s = {"index": int(m[1]), "codec_type": kind, "codec_name": codec,
+             "disposition": {"attached_pic": int("(attached pic)" in rest)}}
+        if kind == "audio":
+            rate = re.search(r", (\d+) Hz", rest)
+            s.update(sample_rate=int(rate[1]) if rate else 0, channels=_channels(rest),
+                     bits_per_raw_sample=_bits(codec, rest))
+        info["streams"].append(s)
+    return info
 
 
 def _duration(info: dict) -> float:

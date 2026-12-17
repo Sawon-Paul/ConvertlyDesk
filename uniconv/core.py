@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
@@ -144,6 +145,7 @@ class Tools:
 
     @classmethod
     def ffprobe(cls) -> Optional[str]:
+        """Only the tests use it, to check results with an independent reader."""
         return cls._get("ffprobe", lambda: _find_ffmpeg_tool("ffprobe"))
 
     @classmethod
@@ -175,6 +177,9 @@ class Tools:
     @classmethod
     def module(cls, name: str) -> bool:
         def find():
+            if name == "pdf2docx":
+                from . import cvlite
+                cvlite.install()  # stands in for OpenCV, which pdf2docx imports
             __import__(name)
             return True
         return bool(cls._get(f"mod:{name}", find))
@@ -261,8 +266,9 @@ def safe_unlink(path: Path) -> None:
 # --------------------------------------------------------------------------
 def run(cmd: list[str], ctx: Ctx, on_stdout_line: Optional[Callable[[str], None]] = None,
         cwd: Optional[str] = None, timeout: Optional[float] = None,
-        env: Optional[dict] = None) -> str:
+        env: Optional[dict] = None, describe: bool = False) -> str:
     """Run cmd, killing it if the user cancels. Returns stdout text.
+    describe=True returns the messages (stderr) instead, whatever the exit code.
     Raises RuntimeError with the tail of stderr on a non-zero exit."""
     proc = subprocess.Popen(
         cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
@@ -281,7 +287,7 @@ def run(cmd: list[str], ctx: Ctx, on_stdout_line: Optional[Callable[[str], None]
     def pump_err():
         for line in proc.stderr:
             err_chunks.append(line)
-            if len(err_chunks) > 200:
+            if len(err_chunks) > 200 and not describe:
                 del err_chunks[:100]
 
     threads = [threading.Thread(target=pump_out, daemon=True),
@@ -305,6 +311,8 @@ def run(cmd: list[str], ctx: Ctx, on_stdout_line: Optional[Callable[[str], None]
                 raise RuntimeError(f"{Path(cmd[0]).name} timed out")
     for t in threads:
         t.join(2)
+    if describe:
+        return "".join(err_chunks)
     if proc.returncode != 0:
         tail = "".join(err_chunks).strip().splitlines()[-3:]
         raise RuntimeError(" ".join(tail)[-400:] or f"{Path(cmd[0]).name} exited with {proc.returncode}")
@@ -556,6 +564,21 @@ def check_output(path: Path) -> None:
         raise RuntimeError(f"output file is empty ({path.name})")
 
 
+def wait_until_readable(src: Path, ctx: Ctx, seconds: float = 6.0) -> None:
+    """Excel, OneDrive or a virus scanner can lock a file for a moment."""
+    end = time.monotonic() + seconds
+    while True:
+        try:
+            with open(src, "rb") as f:
+                f.read(1)
+            return
+        except PermissionError:
+            ctx.check()
+            if time.monotonic() > end:
+                raise ConversionError("the file is locked by another program, or you may not read it") from None
+            time.sleep(0.3)
+
+
 def convert_to_path(src: Path, target: str, dst: Path, ctx: Ctx,
                     allow_chain: bool = True) -> list[Path]:
     """Write src as `target` to dst, trying each engine in priority order."""
@@ -568,7 +591,11 @@ def convert_to_path(src: Path, target: str, dst: Path, ctx: Ctx,
         ctx.check()
         made: list[Path] = []
         try:
-            made = r.handler(src, target, dst, ctx) or [dst]
+            try:
+                made = r.handler(src, target, dst, ctx) or [dst]
+            except PermissionError:  # locked just now: once more when it is free
+                wait_until_readable(src, ctx)
+                made = r.handler(src, target, dst, ctx) or [dst]
             for p in made:
                 check_output(p)
             ctx.progress(1.0)
@@ -595,6 +622,7 @@ def convert_file(src: Path, target: str, out_dir: Path, ctx: Ctx) -> list[Path]:
         raise ConversionError(f"file not found: {src}")
     if src.stat().st_size == 0:
         raise ConversionError("the file is empty (0 bytes)")
+    wait_until_readable(src, ctx)
     target = _canon(target.lower().lstrip("."))
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
