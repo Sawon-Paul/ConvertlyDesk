@@ -35,7 +35,7 @@ Free and open source software under the GNU AGPL v3. It includes FFmpeg and Pand
 
 ## What's new in this version
 
-First release.
+The app is now half the size to download and install, and files that are briefly locked by another program are handled better.
 
 ## Product features (one per line)
 

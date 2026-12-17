@@ -5,7 +5,7 @@ from .batch import Job, run_batch  # noqa: F401
 from .core import (Ctx, Tools, convert_file, default_target, group_label,  # noqa: F401
                    group_of, targets_for, ext_of, all_input_exts)
 
-__version__ = "1.1.0"
+__version__ = "1.1.1"
 
 
 def _brand() -> dict:
