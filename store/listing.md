@@ -51,15 +51,15 @@ Never changes your original files
 
 Convert photos, videos, music, documents, spreadsheets and PDFs on your own PC. No uploads, no account, no ads.
 
-## Search terms (7 at most)
+## Search terms (7 at most; never another app's name)
 
 file converter
-heic to jpg
-pdf to word
-video converter
-mp4 to mp3
 image converter
-merge pdf
+video converter
+audio converter
+document converter
+convert pdf
+heic photos
 
 ## Copyright and trademark info
 
